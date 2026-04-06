@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Integración Bitrix24 + Claude + WhatsApp</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0c0f;
+    --surface: #111418;
+    --surface2: #181d23;
+    --border: #1e2530;
+    --border2: #2a3342;
+    --text: #e8edf3;
+    --muted: #6b7a8d;
+    --accent: #00e5a0;
+    --accent2: #0099ff;
+    --accent3: #ff6b35;
+    --accent4: #c77dff;
+    --yellow: #ffd166;
+    --font-display: 'Syne', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 14px;
+    line-height: 1.7;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,160,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 24px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* HEADER */
+  header {
+    padding: 72px 0 48px;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+  }
+
+  .header-tag {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    border: 1px solid var(--accent);
+    padding: 4px 10px;
+    border-radius: 2px;
+    margin-bottom: 24px;
+    opacity: 0;
+    animation: fadeUp 0.5s ease forwards 0.1s;
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    font-size: clamp(32px, 5vw, 56px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    margin-bottom: 20px;
+    opacity: 0;
+    animation: fadeUp 0.5s ease forwards 0.2s;
+  }
+
+  h1 span.hl-green { color: var(--accent); }
+  h1 span.hl-blue  { color: var(--accent2); }
+  h1 span.hl-orange { color: var(--accent3); }
+
+  .header-desc {
+    color: var(--muted);
+    font-size: 14px;
+    max-width: 560px;
+    opacity: 0;
+    animation: fadeUp 0.5s ease forwards 0.3s;
+  }
+
+  .stack-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 28px;
+    opacity: 0;
+    animation: fadeUp 0.5s ease forwards 0.4s;
+  }
+
+  .badge {
+    font-size: 11px;
+    font-family: var(--font-mono);
+    padding: 5px 12px;
+    border-radius: 2px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+  }
+
+  .badge-green  { background: rgba(0,229,160,0.1);  color: var(--accent);  border: 1px solid rgba(0,229,160,0.25); }
+  .badge-blue   { background: rgba(0,153,255,0.1);  color: var(--accent2); border: 1px solid rgba(0,153,255,0.25); }
+  .badge-orange { background: rgba(255,107,53,0.1); color: var(--accent3); border: 1px solid rgba(255,107,53,0.25); }
+  .badge-purple { background: rgba(199,125,255,0.1);color: var(--accent4); border: 1px solid rgba(199,125,255,0.25); }
+  .badge-yellow { background: rgba(255,209,102,0.1);color: var(--yellow);  border: 1px solid rgba(255,209,102,0.25); }
+
+  /* SECTIONS */
+  section {
+    padding: 56px 0 0;
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+  section.visible { opacity: 1; transform: none; }
+
+  .section-label {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-family: var(--font-mono);
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border2);
+  }
+
+  h2 {
+    font-family: var(--font-display);
+    font-size: 26px;
+    font-weight: 700;
+    margin-bottom: 24px;
+    letter-spacing: -0.01em;
+  }
+
+  h3 {
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+
+  /* FLOW DIAGRAM */
+  .flow {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin-top: 8px;
+  }
+
+  .flow-step {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    position: relative;
+  }
+
+  .flow-connector {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 48px;
+    flex-shrink: 0;
+  }
+
+  .flow-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    background: var(--bg);
+    flex-shrink: 0;
+    position: relative;
+    z-index: 1;
+    margin-top: 20px;
+    transition: background 0.3s;
+  }
+
+  .flow-step:hover .flow-dot { background: var(--accent); }
+
+  .flow-line {
+    width: 2px;
+    flex: 1;
+    background: var(--border2);
+    margin: 0 auto;
+  }
+
+  .flow-step:last-child .flow-line { display: none; }
+
+  .flow-card {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 18px 20px;
+    margin: 12px 0;
+    transition: border-color 0.2s, background 0.2s;
+    cursor: default;
+  }
+
+  .flow-step:hover .flow-card {
+    border-color: var(--border2);
+    background: var(--surface2);
+  }
+
+  .flow-card-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 6px;
+  }
+
+  .flow-num {
+    font-size: 10px;
+    font-family: var(--font-mono);
+    color: var(--muted);
+    background: var(--bg);
+    border: 1px solid var(--border2);
+    padding: 2px 7px;
+    border-radius: 2px;
+    letter-spacing: 0.1em;
+  }
+
+  .flow-card p {
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 6px;
+  }
+
+  .flow-card code {
+    display: block;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 4px;
+    padding: 12px 14px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: #adbdcc;
+    margin-top: 12px;
+    white-space: pre;
+    overflow-x: auto;
+    line-height: 1.6;
+  }
+
+  code .c-green  { color: var(--accent); }
+  code .c-blue   { color: var(--accent2); }
+  code .c-yellow { color: var(--yellow); }
+  code .c-muted  { color: var(--muted); }
+  code .c-orange { color: var(--accent3); }
+
+  /* DECISION BOX */
+  .decision-box {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    padding: 20px;
+    margin-top: 24px;
+  }
+
+  .decision-box-title {
+    font-family: var(--font-display);
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 16px;
+    color: var(--yellow);
+  }
+
+  .decision-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .decision-col {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 14px;
+  }
+
+  .decision-col-title {
+    font-size: 11px;
+    font-family: var(--font-mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .dot-green  { width: 7px; height: 7px; border-radius: 50%; background: var(--accent);  flex-shrink: 0; }
+  .dot-red    { width: 7px; height: 7px; border-radius: 50%; background: var(--accent3); flex-shrink: 0; }
+
+  .decision-col ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .decision-col ul li {
+    font-size: 12px;
+    color: var(--muted);
+    padding-left: 12px;
+    position: relative;
+  }
+
+  .decision-col ul li::before {
+    content: '—';
+    position: absolute;
+    left: 0;
+    color: var(--border2);
+  }
+
+  /* COMPONENTS GRID */
+  .comp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+    margin-top: 8px;
+  }
+
+  .comp-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 20px;
+    transition: border-color 0.2s;
+  }
+
+  .comp-card:hover { border-color: var(--border2); }
+
+  .comp-icon {
+    font-size: 22px;
+    margin-bottom: 12px;
+    display: block;
+  }
+
+  .comp-card h3 {
+    font-size: 14px;
+    margin-bottom: 4px;
+  }
+
+  .comp-card p {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  /* TABLE */
+  .cost-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 8px;
+    font-size: 13px;
+  }
+
+  .cost-table th {
+    text-align: left;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border2);
+  }
+
+  .cost-table td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  .cost-table tr:last-child td { border-bottom: none; }
+  .cost-table tr:hover td { background: var(--surface2); }
+
+  .cost-table td:first-child { color: var(--muted); }
+  .cost-free  { color: var(--accent) !important; }
+  .cost-low   { color: var(--yellow) !important; }
+
+  /* TIP BOX */
+  .tip-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--yellow);
+    border-radius: 4px;
+    padding: 18px 20px;
+    margin-top: 20px;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+  }
+
+  .tip-icon {
+    font-size: 18px;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .tip-box p {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+
+  .tip-box strong {
+    color: var(--yellow);
+    font-weight: 500;
+  }
+
+  /* FOOTER */
+  footer {
+    padding: 48px 0 64px;
+    border-top: 1px solid var(--border);
+    margin-top: 56px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: var(--muted);
+    font-size: 12px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  footer span { font-family: var(--font-mono); }
+  footer .footer-dot { color: var(--accent); }
+
+  /* ANIMATIONS */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  @media (max-width: 600px) {
+    .decision-grid { grid-template-columns: 1fr; }
+    .comp-grid { grid-template-columns: 1fr 1fr; }
+    footer { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- HEADER -->
+  <header>
+    <div class="header-tag">Plan de integración // v1.0</div>
+    <h1>
+      <span class="hl-green">Bitrix24</span> +<br>
+      <span class="hl-blue">Claude AI</span> +<br>
+      <span class="hl-orange">WhatsApp</span>
+    </h1>
+    <p class="header-desc">
+      Arquitectura para atención básica automatizada al cliente usando inteligencia artificial — con escalamiento a agente humano cuando es necesario.
+    </p>
+    <div class="stack-badges">
+      <span class="badge badge-green">WhatsApp Business API</span>
+      <span class="badge badge-blue">Claude (Anthropic)</span>
+      <span class="badge badge-orange">Bitrix24 CRM</span>
+      <span class="badge badge-purple">N8N / Make</span>
+      <span class="badge badge-yellow">Webhook</span>
+    </div>
+  </header>
+
+  <!-- COMPONENTES -->
+  <section>
+    <div class="section-label">01 // Stack tecnológico</div>
+    <h2>Componentes del sistema</h2>
+    <div class="comp-grid">
+      <div class="comp-card">
+        <span class="comp-icon">💬</span>
+        <h3>WhatsApp Business API</h3>
+        <p>Canal de comunicación. Recibe y envía mensajes. Usa Meta Cloud API o un proveedor como 360dialog.</p>
+      </div>
+      <div class="comp-card">
+        <span class="comp-icon">⚡</span>
+        <h3>N8N / Make</h3>
+        <p>Orquestador del flujo. Conecta todos los servicios y define la lógica de cada paso automáticamente.</p>
+      </div>
+      <div class="comp-card">
+        <span class="comp-icon">🤖</span>
+        <h3>Claude API</h3>
+        <p>Cerebro del sistema. Entiende la intención del cliente y genera respuestas con contexto del CRM.</p>
+      </div>
+      <div class="comp-card">
+        <span class="comp-icon">📊</span>
+        <h3>Bitrix24 CRM</h3>
+        <p>Almacena leads, historial, tareas y contactos. Los agentes ven todo el contexto antes de responder.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FLUJO PASO A PASO -->
+  <section>
+    <div class="section-label">02 // Arquitectura del flujo</div>
+    <h2>Paso a paso</h2>
+
+    <div class="flow">
+
+      <div class="flow-step">
+        <div class="flow-connector">
+          <div class="flow-dot"></div>
+          <div class="flow-line"></div>
+        </div>
+        <div class="flow-card">
+          <div class="flow-card-header">
+            <span class="flow-num">PASO 01</span>
+            <h3>Cliente escribe en WhatsApp</h3>
+          </div>
+          <p>El cliente envía un mensaje al número de WhatsApp Business de la empresa. La API de WhatsApp captura el evento en tiempo real y lo dispara hacia tu webhook.</p>
+        </div>
+      </div>
+
+      <div class="flow-step">
+        <div class="flow-connector">
+          <div class="flow-dot"></div>
+          <div class="flow-line"></div>
+        </div>
+        <div class="flow-card">
+          <div class="flow-card-header">
+            <span class="flow-num">PASO 02</span>
+            <h3>N8N recibe el webhook</h3>
+          </div>
+          <p>N8N detecta el evento y extrae los datos del mensaje: número de teléfono, nombre y texto. Luego consulta Bitrix24 para ver si ese número ya existe como contacto o lead. Si no existe, lo crea automáticamente.</p>
+        </div>
+      </div>
+
+      <div class="flow-step">
+        <div class="flow-connector">
+          <div class="flow-dot"></div>
+          <div class="flow-line"></div>
+        </div>
+        <div class="flow-card">
+          <div class="flow-card-header">
+            <span class="flow-num">PASO 03</span>
+            <h3>Claude procesa el mensaje</h3>
+          </div>
+          <p>N8N llama a la API de Claude con un prompt estructurado que incluye el contexto del cliente desde Bitrix24 más el mensaje actual.</p>
+          <code><span class="c-muted"># Ejemplo de prompt enviado a Claude</span>
+
+<span class="c-green">system:</span> <span class="c-yellow">"Eres el asistente de [Empresa]. Responde de forma
+amable y breve. Si no puedes resolver el caso,
+responde solo la palabra: ESCALAR"</span>
+
+<span class="c-green">context:</span> <span class="c-blue">nombre=Juan | cliente_desde=2023
+historial=2 pedidos previos | estado=activo</span>
+
+<span class="c-green">user_message:</span> <span class="c-orange">"¿Cuándo llega mi pedido #4521?"</span></code>
+        </div>
+      </div>
+
+      <div class="flow-step">
+        <div class="flow-connector">
+          <div class="flow-dot"></div>
+          <div class="flow-line"></div>
+        </div>
+        <div class="flow-card">
+          <div class="flow-card-header">
+            <span class="flow-num">PASO 04</span>
+            <h3>Decisión: ¿IA puede resolver?</h3>
+          </div>
+          <p>N8N evalúa la respuesta de Claude. Si Claude respondió normalmente, envía la respuesta al cliente. Si Claude respondió <strong style="color:var(--accent3)">ESCALAR</strong>, activa el flujo de escalamiento.</p>
+
+          <div class="decision-box">
+            <div class="decision-box-title">// Árbol de decisión</div>
+            <div class="decision-grid">
+              <div class="decision-col">
+                <div class="decision-col-title"><span class="dot-green"></span> Claude resuelve</div>
+                <ul>
+                  <li>Respuesta enviada al cliente por WhatsApp</li>
+                  <li>Conversación guardada en Bitrix24</li>
+                  <li>Sin intervención humana</li>
+                </ul>
+              </div>
+              <div class="decision-col">
+                <div class="decision-col-title"><span class="dot-red"></span> Escalar a agente</div>
+                <ul>
+                  <li>Tarea creada en Bitrix24</li>
+                  <li>Agente asignado con contexto completo</li>
+                  <li>Cliente notificado que lo atenderán</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flow-step">
+        <div class="flow-connector">
+          <div class="flow-dot"></div>
+          <div class="flow-line"></div>
+        </div>
+        <div class="flow-card">
+          <div class="flow-card-header">
+            <span class="flow-num">PASO 05</span>
+            <h3>Registro en Bitrix24</h3>
+          </div>
+          <p>En ambos casos (IA o agente), toda la conversación queda registrada en el CRM. El historial es accesible para el equipo de ventas o soporte. Si es un número nuevo, se crea el lead con los datos extraídos automáticamente.</p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- QUÉ RESUELVE LA IA -->
+  <section>
+    <div class="section-label">03 // Casos de uso</div>
+    <h2>¿Qué puede resolver Claude solo?</h2>
+    <div class="decision-grid" style="margin-top:8px;">
+      <div class="decision-col">
+        <div class="decision-col-title"><span class="dot-green"></span> Claude resuelve</div>
+        <ul>
+          <li>Horarios de atención</li>
+          <li>Estado de pedidos (si Bitrix lo tiene)</li>
+          <li>Preguntas frecuentes sobre productos</li>
+          <li>Registro de quejas simples</li>
+          <li>Agendar citas (con calendario Bitrix)</li>
+          <li>Información de precios y disponibilidad</li>
+        </ul>
+      </div>
+      <div class="decision-col">
+        <div class="decision-col-title"><span class="dot-red"></span> Siempre escalar</div>
+        <ul>
+          <li>Quejas graves o clientes molestos</li>
+          <li>Solicitudes de reembolso</li>
+          <li>Preguntas técnicas complejas</li>
+          <li>Negociaciones de precio</li>
+          <li>Problemas con pagos</li>
+          <li>Acceso a sistemas externos</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- COSTOS -->
+  <section>
+    <div class="section-label">04 // Costos estimados</div>
+    <h2>Stack recomendado para empezar</h2>
+    <table class="cost-table">
+      <thead>
+        <tr>
+          <th>Componente</th>
+          <th>Herramienta</th>
+          <th>Costo aprox.</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>WhatsApp API</td>
+          <td>Meta Cloud API</td>
+          <td class="cost-free">Gratis (1000 conv/mes)</td>
+        </tr>
+        <tr>
+          <td>Orquestador</td>
+          <td>N8N cloud o Make</td>
+          <td class="cost-low">$20–50 / mes</td>
+        </tr>
+        <tr>
+          <td>IA</td>
+          <td>Anthropic API (Claude)</td>
+          <td class="cost-low">~$0.003 por mensaje</td>
+        </tr>
+        <tr>
+          <td>CRM</td>
+          <td>Bitrix24 Free</td>
+          <td class="cost-free">Gratis hasta 5 usuarios</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="tip-box">
+      <span class="tip-icon">💡</span>
+      <p><strong>Tip clave:</strong> Empieza con un prompt muy acotado para Claude — solo FAQs y casos simples. Con el tiempo, a medida que ves qué preguntas llegan más, vas ampliando lo que Claude puede resolver. Es mejor un asistente que responde <strong>5 cosas bien</strong>, que uno que intenta responder todo y comete errores.</p>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer>
+    <span>Integración Bitrix24 <span class="footer-dot">+</span> Claude <span class="footer-dot">+</span> WhatsApp</span>
+    <span style="color:var(--border2)">Plan técnico // Atención automatizada con IA</span>
+  </footer>
+
+</div>
+
+<script>
+  const sections = document.querySelectorAll('section');
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.classList.add('visible');
+        observer.unobserve(e.target);
+      }
+    });
+  }, { threshold: 0.08 });
+  sections.forEach(s => observer.observe(s));
+</script>
+</body>
+</html>
